@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>極速閃車</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#2f6b3a;color:#fff;font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
+  canvas{width:min(96vw,400px,58vh);aspect-ratio:2/3;touch-action:none}
+  p{margin:0;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="c" width="400" height="600"></canvas>
+<p>← → 或 A D 換車道，手機點左右半邊</p>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let lane, x, cars, dist, speed, gap, last = 0, state = 'start', best = 0;
+const laneX = l => 100 + l*100;
+
+function reset(){ lane = 1; x = laneX(1); cars = []; dist = 0; speed = 260; gap = 0; state = 'play'; }
+function move(d){
+  if(state === 'play') lane = Math.max(0, Math.min(2, lane+d));
+}
+addEventListener('keydown', e => {
+  if(e.code==='ArrowLeft' || e.code==='KeyA') move(-1);
+  if(e.code==='ArrowRight' || e.code==='KeyD') move(1);
+  if(e.code==='Space'){ e.preventDefault(); if(state!=='play') reset(); }
+});
+cv.addEventListener('pointerdown', e => {
+  if(state !== 'play') return reset();
+  const r = cv.getBoundingClientRect();
+  move(e.clientX < r.left + r.width/2 ? -1 : 1);
+});
+
+function car(cx, y, color){
+  g.fillStyle = '#111';
+  for(const dx of [-30,20]) for(const dy of [8,62]) g.fillRect(cx+dx, y+dy, 10, 20);
+  g.fillStyle = color; g.fillRect(cx-24, y, 48, 90);
+  g.fillStyle = '#bfe4ff'; g.fillRect(cx-17, y+20, 34, 18);
+}
+function text(t, y, size){
+  g.fillStyle = '#fff'; g.font = `bold ${size}px "Microsoft JhengHei",sans-serif`;
+  g.textAlign = 'center'; g.fillText(t, 200, y);
+}
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05); last = now;
+  if(state === 'play'){
+    speed += 8*dt; dist += speed*dt; x += (laneX(lane)-x) * Math.min(1, dt*14);
+    gap -= speed*dt;
+    if(gap <= 0){
+      cars.push({l:Math.floor(Math.random()*3), y:-100, c:['#f2b632','#3b82c4','#8e5bd0'][Math.floor(Math.random()*3)]});
+      gap = 260;
+    }
+    for(const c of cars) c.y += speed*dt;
+    cars = cars.filter(c => c.y < 620);
+    if(cars.some(c => Math.abs(laneX(c.l)-x) < 52 && c.y+90 > 480 && c.y < 570)){
+      state = 'over'; best = Math.max(best, Math.floor(dist/10));
+    }
+  }
+  g.fillStyle = '#555'; g.fillRect(40,0,320,600);
+  g.fillStyle = '#fff';
+  for(let y = ((dist||0)%80)-80; y < 600; y += 80) for(const lx of [147,247]) g.fillRect(lx, y, 6, 40);
+  if(state === 'start'){ text('極速閃車',260,48); text('點畫面或按空白鍵開始',320,22); }
+  else {
+    for(const c of cars) car(laneX(c.l), c.y, c.c);
+    car(x, 480, '#e0382e');
+    text(`距離 ${Math.floor(dist/10)} 公尺`, 34, 22);
+    if(state === 'over'){
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0,200,400,180);
+      text('撞車了！',250,40); text(`本次 ${Math.floor(dist/10)}｜最佳 ${best} 公尺`,300,22);
+      text('點畫面或按空白鍵再來',345,20);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
